@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AlloyDB NL2SQL MVP</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <main class="container">
+    <h1>AlloyDB NL2SQL MVP</h1>
+    <p class="subtitle">Ask your e-commerce dataset in natural language.</p>
+
+    <textarea id="question" rows="4" placeholder="Example: Top 5 customers by total spend"></textarea>
+    <button id="runBtn">Run Query</button>
+
+    <section class="panel">
+      <h2>Generated SQL</h2>
+      <pre id="sqlOutput">-</pre>
+    </section>
+
+    <section class="panel">
+      <h2>Results</h2>
+      <div id="status"></div>
+      <div id="tableWrap"></div>
+    </section>
+  </main>
+
+  <script>
+    async function runQuery() {
+      const question = document.getElementById('question').value.trim();
+      const sqlOutput = document.getElementById('sqlOutput');
+      const status = document.getElementById('status');
+      const tableWrap = document.getElementById('tableWrap');
+
+      if (!question) {
+        status.textContent = 'Please enter a question.';
+        return;
+      }
+
+      status.textContent = 'Running...';
+      sqlOutput.textContent = '-';
+      tableWrap.innerHTML = '';
+
+      try {
+        const response = await fetch('/query', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ question })
+        });
+
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data.detail || 'Unknown error');
+        }
+
+        sqlOutput.textContent = data.generated_sql;
+        status.textContent = `Returned ${data.row_count} rows.`;
+
+        if (!data.rows || data.rows.length === 0) {
+          tableWrap.innerHTML = '<p>No rows returned.</p>';
+          return;
+        }
+
+        const columns = Object.keys(data.rows[0]);
+        let html = '<table><thead><tr>';
+        columns.forEach((col) => {
+          html += `<th>${col}</th>`;
+        });
+        html += '</tr></thead><tbody>';
+
+        data.rows.forEach((row) => {
+          html += '<tr>';
+          columns.forEach((col) => {
+            html += `<td>${row[col]}</td>`;
+          });
+          html += '</tr>';
+        });
+
+        html += '</tbody></table>';
+        tableWrap.innerHTML = html;
+      } catch (err) {
+        status.textContent = `Error: ${err.message}`;
+      }
+    }
+
+    document.getElementById('runBtn').addEventListener('click', runQuery);
+  </script>
+</body>
+</html>
